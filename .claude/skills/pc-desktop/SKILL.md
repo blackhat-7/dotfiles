@@ -27,6 +27,11 @@ export WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -m1 '^wayland-[0-9]$')
 - Type text: `ydotool type "text"`.
 - Keys use Linux keycodes as `code:1` (down) `code:0` (up): Enter `28`, Esc `1`, Ctrl `29`, Shift `42`, Alt `56`, Super `125`, Tab `15`. Example Ctrl+L: `ydotool key 29:1 38:1 38:0 29:0`.
 
+## Lock screen
+
+- The DMS lock screen eats all input. Check with `dms ipc call lock isLocked`.
+- If it is locked, ask the user before unlocking. Then `dms ipc call lock unlock`, do the task, and `dms ipc call lock lock` when done.
+
 ## Safety
 
 - Input goes to whatever window has focus. Before typing or pressing keys, check `hyprctl activewindow` shows the window you expect. If not, stop.
