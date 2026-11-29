@@ -10,6 +10,7 @@ Run these on the PC. From the Mac, wrap each in `ssh pc 'bash -lc "..."'` and fi
 ```bash
 export XDG_RUNTIME_DIR=/run/user/1000
 export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)
+export WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -m1 '^wayland-[0-9]$')
 ```
 
 ## See
