@@ -83,6 +83,7 @@ in
     vi-mongo
     vicinae
     wl-clipboard
+    ydotool # agents click and type on the desktop
     gcloudPkgs.mongodb-compass
     # element-desktop
     gitleaks
@@ -288,6 +289,23 @@ in
     };
 
     Install.WantedBy = [ "default.target" ];
+  };
+
+  # Needs /dev/uinput, which udev grants only to the user at the active seat.
+  systemd.user.services.ydotoold = {
+    Unit = {
+      Description = "ydotool input daemon";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+    };
+
+    Service = {
+      ExecStart = "${pkgs.ydotool}/bin/ydotoold";
+      Restart = "always";
+      RestartSec = "3s";
+    };
+
+    Install.WantedBy = [ "graphical-session.target" ];
   };
 
   systemd.user.services.vicinae = {
