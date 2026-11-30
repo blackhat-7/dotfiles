@@ -39,7 +39,6 @@ in
     pkgs.tree-sitter
     pkgs.spotify
     pkgs.slack
-    pkgs.discord
     pkgs.raycast
     pkgs.google-cloud-sql-proxy
     pkgs.dbeaver-bin
