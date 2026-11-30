@@ -94,6 +94,12 @@ in
     executable = true;
   };
 
+  # Raycast script command; add ~/.config/raycast/scripts in Raycast's Script Commands settings.
+  home.file.".config/raycast/scripts/discord.sh" = {
+    source = ../../scripts/raycast/discord.sh;
+    executable = true;
+  };
+
   # The Paseo daemon runs at login without the app, from the app's own CLI so
   # the versions match. The app connects to a running daemon and stops only one
   # it started, so quitting it leaves this one up. After an app update, restart
