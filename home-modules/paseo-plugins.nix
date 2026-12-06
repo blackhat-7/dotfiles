@@ -120,8 +120,18 @@ in
     current='{"version":1}'
     [ -f "$config" ] && current="$(cat "$config")"
     run mkdir -p "$HOME/.paseo"
+    # Paseo lists only its built-in Claude models plus these, so add the OpenCode Go
+    # models claude-go serves (as go-<id>). Offline or without the key, keep the last list.
+    go_models="$(printf '%s' "$current" | ${pkgs.jq}/bin/jq -c '.agents.providers.claude.additionalModels // []')"
+    go_key="$HOME/.config/creds/opencode.txt"
+    if [ -r "$go_key" ] && go_list="$(${pkgs.curl}/bin/curl -fsS -m 10 \
+        -H "Authorization: Bearer $(tr -d '\n' < "$go_key")" https://opencode.ai/inference/go/v1/models)"; then
+      go_models="$(printf '%s' "$go_list" | ${pkgs.jq}/bin/jq -c '[.data[]
+        | select(.type == "chat" and (.id | test("decision") | not))
+        | {id: ("go-" + .id), label: ("Go: " + (.name // .id)), description: "OpenCode Go"}]')"
+    fi
     printf '%s' "$current" \
-      | ${pkgs.jq}/bin/jq --argjson plugins ${lib.escapeShellArg (builtins.toJSON pluginSources)} \
+      | ${pkgs.jq}/bin/jq --argjson goModels "$go_models" --argjson plugins ${lib.escapeShellArg (builtins.toJSON pluginSources)} \
           --argjson providers ${lib.escapeShellArg (builtins.toJSON providers)} \
           '.daemon.listen = "0.0.0.0:6767"
            | .daemon.hostnames = true
@@ -129,7 +139,8 @@ in
            | .plugins = ((.plugins // {})
                | with_entries(select(.value.path // "" | startswith("/nix/store/") | not)))
                + $plugins
-           | .agents.providers = (.agents.providers // {}) + $providers' \
+           | .agents.providers = (.agents.providers // {}) + $providers
+           | .agents.providers.claude.additionalModels = $goModels' \
       > "$config.tmp"
     # Plugin changes need a daemon restart (`paseo reload` skips them), so
     # restart only when the config changed to avoid killing agents every switch.
