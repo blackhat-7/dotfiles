@@ -12,6 +12,15 @@
     # Program-specific integrations below (carapace, nix-index, etc.) still work.
     generateCompletions = false;
     functions = {
+      # Interactive `claude` runs through claude-go so /model lists the OpenCode Go
+      # models. One-shot (-p) and piped calls stay on the real binary.
+      claude = ''
+        if isatty stdout; and not contains -- -p $argv; and not contains -- --print $argv
+          claude-go $argv
+        else
+          command claude $argv
+        end
+      '';
       # Tailscale CLI for the second tailscaled (work tailnet, userspace mode).
       ts-work = ''
         tailscale --socket=$HOME/.local/state/tailscale-work/tailscaled.sock $argv

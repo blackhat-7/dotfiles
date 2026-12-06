@@ -7,6 +7,15 @@
     # Use vendor completions instead.
     generateCompletions = false;
     functions = {
+      # Interactive `claude` runs through claude-go so /model lists the OpenCode Go
+      # models. One-shot (-p) and piped calls stay on the real binary.
+      claude = ''
+        if isatty stdout; and not contains -- -p $argv; and not contains -- --print $argv
+          claude-go $argv
+        else
+          command claude $argv
+        end
+      '';
       gcm = ''
         # 1. Stage all changes
         echo "➕ Staging all changes..."
