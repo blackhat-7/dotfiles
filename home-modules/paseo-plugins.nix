@@ -54,6 +54,10 @@ let
     path = "${path}";
   }) plugins;
 
+  # Plain Claude, started through claude-go (from ai-harnesses) so /model also
+  # lists the OpenCode Go models. It keeps the claude.ai login.
+  providers.claude.command = [ "claude-go" ];
+
   # claude-local (from ai-harnesses) in its three modes. Paseo passes the model
   # id as --model: claude-local turns "local" into the model the server serves.
   # Medium effort, as claude-local picks itself: Paseo's default for a model it
