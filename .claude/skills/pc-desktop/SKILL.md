@@ -13,6 +13,12 @@ export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)
 export WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -m1 '^wayland-[0-9]$')
 ```
 
+## Background first
+
+- Prefer a background route: browser tools for web pages, CLI/DBus/API for apps, `grim` for screenshots, `hyprctl clients` for window state.
+- `ydotool` is foreground: it moves the real pointer and sends input to the focused window. Use it only when the app has no background route, and say why before you do.
+- Never change focus silently. Check `hyprctl activewindow -j` first; if it is not the target, stop.
+
 ## See
 
 - Screenshot: `/usr/bin/grim /tmp/shot.png`, then read the image. Use `/usr/bin/grim` only; Hyprland blocks screen capture from other paths.
@@ -22,6 +28,11 @@ export WAYLAND_DISPLAY=$(ls /run/user/1000 | grep -m1 '^wayland-[0-9]$')
 ## Act
 
 - Open an app: `hyprctl dispatch 'hl.dsp.exec_cmd("kitty --title foo")'`. The config is Lua; old `dispatch exec ...` syntax fails.
+
+### Input (foreground)
+
+`ydotool` moves the real pointer and sends input to the focused window. Use it only when the app has no background route.
+
 - Move the mouse: `ydotool mousemove -a -x X -y Y` (layout pixels from `hyprctl`).
 - Click: `ydotool click 0xC0` left, `0xC1` right.
 - Type text: `ydotool type "text"`.
