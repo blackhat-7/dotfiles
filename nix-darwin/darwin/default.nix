@@ -4,6 +4,16 @@ let
   home = config.users.users."illusion".home;
   tsWorkStateDir = "${home}/.local/state/tailscale-work";
   tsWork = "${pkgs.tailscale}/bin/tailscale --socket=${tsWorkStateDir}/tailscaled.sock";
+  # Work MagicDNS names and IPs go to the work tailscaled proxy, the rest direct.
+  # Work IPs are 100.64.0.0/10 minus 100.64.0.x, which headscale hands to home hosts.
+  workPac = ''
+    function FindProxyForURL(url, host) {
+      if (dnsDomainIs(host, ".komodo-ghost.ts.net") ||
+          (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(host) && !/^100\.64\.0\./.test(host)))
+        return "PROXY 127.0.0.1:1055";
+      return "DIRECT";
+    }
+  '';
   # macOS has no pam_exec: this module runs /etc/sudo-approve from sudo's PAM stack. It only
   # needs OpenPAM's headers; it calls nothing in libpam.
   pamSudoApprove = pkgs.runCommandCC "pam-sudo-approve" { } ''
@@ -84,20 +94,25 @@ in
     };
   };
 
-  # Zen's Work profile loads this PAC (user.js below, read at Zen startup).
-  # Work MagicDNS names and IPs go to the proxy, the rest direct. Work IPs are
-  # 100.64.0.0/10 minus 100.64.0.x, which headscale hands to home hosts.
-  home-manager.users."illusion".home.file.".config/tailscale/work.pac".text = ''
-    function FindProxyForURL(url, host) {
-      if (dnsDomainIs(host, ".komodo-ghost.ts.net") ||
-          (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(host) && !/^100\.64\.0\./.test(host)))
-        return "PROXY 127.0.0.1:1055";
-      return "DIRECT";
-    }
-  '';
-  home-manager.users."illusion".home.file."Library/Application Support/zen/Profiles/74lt2431.Work/user.js".text = ''
-    user_pref("network.proxy.type", 2);
-    user_pref("network.proxy.autoconfig_url", "file://${home}/.config/tailscale/work.pac");
+  # Chrome has no per-profile proxy setting. This extension uses the official
+  # chrome.proxy API to apply the work PAC in the Chrome Work profile only.
+  # Load it once: chrome://extensions -> Developer mode -> Load unpacked.
+  home-manager.users."illusion".home.file.".config/tailscale/chrome-proxy/manifest.json".text = builtins.toJSON {
+    manifest_version = 3;
+    name = "Work tailnet proxy";
+    version = "1.0";
+    description = "Route work tailnet hosts through the local Tailscale proxy.";
+    permissions = [ "proxy" ];
+    background.service_worker = "background.js";
+  };
+  home-manager.users."illusion".home.file.".config/tailscale/chrome-proxy/background.js".text = ''
+    const value = {
+      mode: "pac_script",
+      pacScript: { data: ${builtins.toJSON workPac} },
+    };
+    const apply = () => chrome.proxy.settings.set({ value, scope: "regular" });
+    apply();
+    chrome.runtime.onStartup.addListener(apply);
   '';
 
   # Plain `ssh <host>` reaches work hosts: any host the work tailscaled knows
