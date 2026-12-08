@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796578674,
-        "narHash": "sha256-D4L94dY6JNRrwJhaGziUia2AgJ9gkrumh3HfMYne7gk=",
+        "lastModified": 1796742905,
+        "narHash": "sha256-gnsz5jjUrju7n4T7i8+lbSCslj9gvv7ZSs4Pgm/ErbQ=",
         "owner": "blackhat-7",
         "repo": "ai-harnesses",
-        "rev": "193e18a082903edbbd6441851b1148e1d6c48592",
+        "rev": "84526feef1ae160eaf8fa9b750990b8247789173",
         "type": "github"
       },
       "original": {
@@ -83,11 +83,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1794840529,
-        "narHash": "sha256-ySrWnmZB5UsZTYGHHnBjllT05O5iFjElCRS+mabtfP0=",
+        "lastModified": 1796020869,
+        "narHash": "sha256-jUnXp3BS27F5TjsJ9xoY1wd+FWLFX8XU2AI+4c2gSBo=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e21fec321d73511849707a7585e4ea155ee4bf40",
+        "rev": "7687e73ff4391c39d61e37f5628756e47bfb0cdf",
         "type": "github"
       },
       "original": {
