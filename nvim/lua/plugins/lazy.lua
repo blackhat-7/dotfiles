@@ -363,12 +363,12 @@ require('lazy').setup({
     end
   },
 
-  -- Markdown preview: live render beside the buffer, mermaid as images
+  -- Markdown preview: live render in its own tab, mermaid as images
   {
     "blackhat-7/vellum.nvim",
     ft = "markdown",
     keys = { { "<leader>mp", "<cmd>Vellum<cr>", desc = "Markdown preview" } },
-    opts = {},
+    opts = { tab = true },
   },
 
   -- Note taking
