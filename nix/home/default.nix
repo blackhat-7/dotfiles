@@ -413,7 +413,8 @@ in
     Service = {
       ExecStart = "${pkgs.nodejs}/bin/node %h/Documents/projects/nyx/nyx.js";
       Environment = [
-        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/usr/bin"
+        # sherpa-onnx and ffmpeg transcribe voice messages.
+        "PATH=${pkgs.sherpa-onnx}/bin:${pkgs.ffmpeg}/bin:${config.home.homeDirectory}/.nix-profile/bin:/usr/bin"
         "NYX_OWNER_ID=265870338053636098"
       ];
       Restart = "always";
