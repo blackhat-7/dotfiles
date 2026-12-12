@@ -354,7 +354,7 @@ in
 
     Service = {
       WorkingDirectory = "%h/Documents/projects/minerva/backend";
-      # Minerva runs `claude -p` with your own login, so `claude` and `uv` must be on PATH.
+      # Minerva runs `codex exec` (or `claude -p`) with your own login, so they and `uv` must be on PATH.
       Environment = [
         "PATH=%h/.local/bin:%h/.npm-global/bin:%h/.nix-profile/bin:/usr/local/bin:/usr/bin"
       ];
