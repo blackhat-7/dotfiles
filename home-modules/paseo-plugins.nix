@@ -48,6 +48,9 @@ let
     path = "${path}";
   }) plugins;
 
+  # Codex runs on the ChatGPT login; config.toml comes from ai-harnesses.
+  providers.codex.enabled = true;
+
   # Plain Claude, started through claude-go (from ai-harnesses) so /model also
   # lists the OpenCode Go models. It keeps the claude.ai login.
   providers.claude.command = [ "claude-go" ];
