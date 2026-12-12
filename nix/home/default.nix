@@ -402,6 +402,27 @@ in
     Install.WantedBy = [ "default.target" ];
   };
 
+  # Nyx: the owner's private Discord front end for Paseo agents.
+  systemd.user.services.nyx = {
+    Unit = {
+      Description = "Nyx Discord bot";
+      Wants = [ "paseo.service" ];
+      After = [ "paseo.service" ];
+    };
+
+    Service = {
+      ExecStart = "${pkgs.nodejs}/bin/node %h/Documents/projects/nyx/nyx.js";
+      Environment = [
+        "PATH=${config.home.homeDirectory}/.nix-profile/bin:/usr/bin"
+        "NYX_OWNER_ID=265870338053636098"
+      ];
+      Restart = "always";
+      RestartSec = "10s";
+    };
+
+    Install.WantedBy = [ "default.target" ];
+  };
+
   # ./start rebuilds and clears stale sandbox containers, so boot runs it rather than
   # relying on compose's restart policy.
   systemd.user.services.birbot = {
