@@ -154,11 +154,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794239080,
-        "narHash": "sha256-OUVne4MpUMTigB0umc95GxkkGqjhXdoOXy2gCwsZUYg=",
+        "lastModified": 1797163869,
+        "narHash": "sha256-BZpTLvV+JXh6exz1LbeT8G1Q97ny4wQ3ROj0wefo6Zo=",
         "owner": "blackhat-7",
         "repo": "tmux-claude-usage",
-        "rev": "df32021cb9541edb222fd506578125f22b47fd3d",
+        "rev": "b8f59a579ea1f1301f5df5f6355a1621d8e02039",
         "type": "github"
       },
       "original": {
