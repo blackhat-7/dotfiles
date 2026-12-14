@@ -137,6 +137,7 @@ in
                | with_entries(select(.value.path // "" | startswith("/nix/store/") | not)))
                + $plugins
            | .agents.providers = (.agents.providers // {}) + $providers
+           ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin "| .agents.providers.pi.enabled = false"}
            | .agents.providers.claude.additionalModels = $goModels' \
       > "$config.tmp"
     # Plugin changes need a daemon restart (`paseo reload` skips them), so
