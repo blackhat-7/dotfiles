@@ -51,6 +51,23 @@ let
   # Codex runs on the ChatGPT login; config.toml comes from ai-harnesses.
   providers.codex.enabled = true;
 
+  # Research scouts use built-in web search. Keep the optional diagram
+  # integration small so scouts never inherit the everyday connector catalog.
+  providers.omp-research = {
+    extends = "omp";
+    label = "OMP Research";
+    command = [ "omp" "--only-mcp=excalidraw" ];
+    models = [
+      {
+        id = "openai-codex/gpt-6.2-sol";
+        label = "GPT-6.2 Sol";
+        isDefault = true;
+        defaultThinkingOptionId = "medium";
+      }
+    ];
+    options.smolModel = "openai-codex/gpt-6.2-sol";
+  };
+
   # Plain Claude, started through claude-go (from ai-harnesses) so /model also
   # lists the OpenCode Go models. It keeps the claude.ai login.
   providers.claude.command = [ "claude-go" ];
