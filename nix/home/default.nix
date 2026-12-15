@@ -261,7 +261,19 @@ in
   # XDG configuration
   xdg.enable = true;
 
-  # Systemd user services
+  # Keep home routes and DNS on the system daemon. Sign in once with ts-work up.
+  systemd.user.services.tailscale-work = {
+    Unit.Description = "Work Tailscale proxy";
+    Service = {
+      StateDirectory = "tailscale-work";
+      StateDirectoryMode = "0700";
+      ExecStart = "${pkgs.tailscale}/bin/tailscaled --tun=userspace-networking --statedir=%S/tailscale-work --socket=%S/tailscale-work/tailscaled.sock --outbound-http-proxy-listen=127.0.0.1:1055 --socks5-server=127.0.0.1:1055 --port=0";
+      Restart = "always";
+      RestartSec = "3s";
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+
   systemd.user.services.opencode-web = {
     Unit.Description = "OpenCode Web";
 

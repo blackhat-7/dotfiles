@@ -16,7 +16,7 @@
     };
 
     ai-harnesses = {
-      url = "github:blackhat-7/ai-harnesses/main";
+      url = "github:blackhat-7/ai-harnesses/pc-work-tailnet";
       inputs.readonly-bash.follows = "readonly-bash";
     };
 

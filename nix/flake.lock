@@ -7,16 +7,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1797327356,
-        "narHash": "sha256-ChOG/rDp7SB9RM6HnmLd57pGQeJSqej/1zuE8DAYi9M=",
+        "lastModified": 1797363178,
+        "narHash": "sha256-OTm2sqUAmtbTQu614nHGopHVNLS5UPIqaxywMjwP3Cg=",
         "owner": "blackhat-7",
         "repo": "ai-harnesses",
-        "rev": "99e0ef57ff56860d3803fb64ceab9157d2a942ef",
+        "rev": "503e0e46104282a9e9abcea01343f08c37d5a3f9",
         "type": "github"
       },
       "original": {
         "owner": "blackhat-7",
-        "ref": "main",
+        "ref": "pc-work-tailnet",
         "repo": "ai-harnesses",
         "type": "github"
       }

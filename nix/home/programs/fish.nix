@@ -16,6 +16,9 @@
           command claude $argv
         end
       '';
+      ts-work = ''
+        tailscale --socket=$HOME/.local/state/tailscale-work/tailscaled.sock $argv
+      '';
       gcm = ''
         # 1. Stage all changes
         echo "➕ Staging all changes..."
