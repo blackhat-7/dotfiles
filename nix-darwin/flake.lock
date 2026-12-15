@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797365858,
-        "narHash": "sha256-DTeubV4czpkc6HZaDgLXPEn4uB4T6LFg+Di0dW6G0U0=",
+        "lastModified": 1797367421,
+        "narHash": "sha256-t1UykexgtxTf8AN7pvzl99IvHXLwGBygKjvYZ/X0AP4=",
         "owner": "blackhat-7",
         "repo": "ai-harnesses",
-        "rev": "f2b3d57297bef19bb4477f65d07c8357d032d61e",
+        "rev": "e642461341c57241e6fd49d2930afa7df4cb0560",
         "type": "github"
       },
       "original": {
