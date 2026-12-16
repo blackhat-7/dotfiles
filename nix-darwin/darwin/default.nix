@@ -4,6 +4,19 @@ let
   home = config.users.users."illusion".home;
   tsWorkStateDir = "${home}/.local/state/tailscale-work";
   tsWork = "${pkgs.tailscale}/bin/tailscale --socket=${tsWorkStateDir}/tailscaled.sock";
+  # Tailscale 1.106 stores one address per service in the proxy's DNS map.
+  # Kratos advertises an unreachable IPv6 address that overwrites its IPv4 entry.
+  workTailscale = pkgs.tailscale.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace ipn/ipnlocal/node_backend.go \
+        --replace-fail 'mak.Set(&nb.extraDNS, strings.ToLower(strings.TrimSuffix(rec.Name, ".")), ip)' \
+          'name := strings.ToLower(strings.TrimSuffix(rec.Name, "."))
+          if name == "kratos.komodo-ghost.ts.net" && ip.Is6() {
+              continue
+          }
+          mak.Set(&nb.extraDNS, name, ip)'
+    '';
+  });
   # Work MagicDNS names and IPs go to the work tailscaled proxy, the rest direct.
   # Work IPs are 100.64.0.0/10 minus 100.64.0.x, which headscale hands to home hosts.
   workPac = ''
@@ -83,7 +96,7 @@ in
   # Login once (browser): ts-work up
   launchd.user.agents.tailscale-work = {
     command = ''
-      ${pkgs.tailscale}/bin/tailscaled --tun=userspace-networking --statedir=${tsWorkStateDir} --socket=${tsWorkStateDir}/tailscaled.sock --outbound-http-proxy-listen=127.0.0.1:1055 --socks5-server=127.0.0.1:1055 --port=0
+      ${workTailscale}/bin/tailscaled --tun=userspace-networking --statedir=${tsWorkStateDir} --socket=${tsWorkStateDir}/tailscaled.sock --outbound-http-proxy-listen=127.0.0.1:1055 --socks5-server=127.0.0.1:1055 --port=0
     '';
     serviceConfig = {
       KeepAlive = true;
