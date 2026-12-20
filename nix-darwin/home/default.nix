@@ -23,6 +23,7 @@ in
     inputs.ai-harnesses.homeManagerModules.default
   ];
   aiHarnesses.mode = "auto";
+  aiHarnesses.omp.autoMode = false;
   # Strata rejects the short hostname in the Host header.
   aiHarnesses.claude.localModelBaseUrl = "http://100.64.0.1:6868";
   aiHarnesses.pi.disabledPackages = [ "npm:pi-lean-ctx" ];

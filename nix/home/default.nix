@@ -32,6 +32,7 @@ in
   programs.rex.sshGuard = false;
 
   aiHarnesses.mode = "auto";
+  aiHarnesses.omp.autoMode = false;
   aiHarnesses.mcp.browserHost = "macbook";
   aiHarnesses.pi.disabledPackages = [ "npm:pi-lean-ctx" ];
   home.stateVersion = "23.11";
