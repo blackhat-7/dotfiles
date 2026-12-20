@@ -33,7 +33,7 @@ in
 
   aiHarnesses.mode = "auto";
   aiHarnesses.mcp.browserHost = "macbook";
-  aiHarnesses.pi.disabledPackages = [ "npm:pi-lean-ctx" ];
+  aiHarnesses.pi.disabledPackages = [ "npm:pi-lean-ctx" "npm:@czottmann/pi-automode" ];
   home.stateVersion = "23.11";
 
   # All packages consolidated
