@@ -27,6 +27,8 @@ in
   # Strata rejects the short hostname in the Host header.
   aiHarnesses.claude.localModelBaseUrl = "http://100.64.0.1:6868";
   aiHarnesses.pi.disabledPackages = [ "npm:pi-lean-ctx" ];
+  aiHarnesses.pi.localModelBaseUrl = "http://100.64.0.1:6868";
+  aiHarnesses.pi.localSideBaseUrl = "http://100.64.0.1:6869";
   home.stateVersion = "23.11";
   home.packages = [
     pkgs.neovim

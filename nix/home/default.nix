@@ -35,6 +35,8 @@ in
   aiHarnesses.omp.autoMode = false;
   aiHarnesses.mcp.browserHost = "macbook";
   aiHarnesses.pi.disabledPackages = [ "npm:pi-lean-ctx" ];
+  aiHarnesses.pi.localModelBaseUrl = "http://127.0.0.1:6868";
+  aiHarnesses.pi.localSideBaseUrl = "http://127.0.0.1:6869";
   home.stateVersion = "23.11";
 
   # All packages consolidated
