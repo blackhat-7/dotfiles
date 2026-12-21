@@ -4,6 +4,8 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
+    paseo.url = "github:getpaseo/paseo/v0.21.4";
+
     nixpkgs-gcloud.url = "github:NixOS/nixpkgs/6dedf69f94d03cbe7bdde106f2d4c23ae2a853bf";
 
     # Temp pin: reva 7.3.2 fixes the ghidra extension build under openjdk25.

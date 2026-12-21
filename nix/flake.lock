@@ -172,6 +172,22 @@
     },
     "nixpkgs_2": {
       "locked": {
+        "lastModified": 1772963539,
+        "narHash": "sha256-9jVDGZnvCckTGdYT53d/EfznygLskyLQXYwJLKMPsZs=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "9dcb002ca1690658be4a04645215baea8b95f31d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
         "lastModified": 1789632929,
         "narHash": "sha256-j08lBbqaYwjsW0xy6Dh4MNZpQ/oSvLU1MLAo38OXphM=",
         "rev": "a32edd7654519351e48e80372a928df336394670",
@@ -183,7 +199,7 @@
         "url": "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.xz"
       }
     },
-    "nixpkgs_3": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1780243769,
         "narHash": "sha256-x5UQuRsH3MqI0U9afaXSNqzTPSeZlRLvFAav2Ux1pNw=",
@@ -196,6 +212,25 @@
         "owner": "NixOS",
         "ref": "nixos-unstable",
         "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "paseo": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1797281657,
+        "narHash": "sha256-9Na8pTrxKMnnfRfpbx5Qzu8R+bKSiQe9E5T4hQ8mM3g=",
+        "owner": "getpaseo",
+        "repo": "paseo",
+        "rev": "f2d793000f006a75e9fa2e89eafc8559c0a63c34",
+        "type": "github"
+      },
+      "original": {
+        "owner": "getpaseo",
+        "ref": "v0.21.4",
+        "repo": "paseo",
         "type": "github"
       }
     },
@@ -246,7 +281,7 @@
     },
     "rex": {
       "inputs": {
-        "nixpkgs": "nixpkgs_2"
+        "nixpkgs": "nixpkgs_3"
       },
       "locked": {
         "lastModified": 1794939798,
@@ -267,6 +302,7 @@
         "nixpkgs": "nixpkgs",
         "nixpkgs-gcloud": "nixpkgs-gcloud",
         "nixpkgs-ghidra": "nixpkgs-ghidra",
+        "paseo": "paseo",
         "readonly-bash": "readonly-bash",
         "rex": "rex",
         "system-manager": "system-manager",
@@ -277,7 +313,7 @@
     "system-manager": {
       "inputs": {
         "flake-compat": "flake-compat",
-        "nixpkgs": "nixpkgs_3",
+        "nixpkgs": "nixpkgs_4",
         "userborn": "userborn"
       },
       "locked": {

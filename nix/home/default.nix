@@ -8,6 +8,7 @@
 }:
 
 let
+  paseo = inputs.paseo.packages.${pkgs.stdenv.hostPlatform.system}.paseo;
   genmedia =
     if pkgs ? genmedia then
       pkgs.genmedia
@@ -282,7 +283,7 @@ in
     Unit.Description = "Paseo daemon";
 
     Service = {
-      ExecStart = "${pkgs.paseo}/bin/paseo daemon run";
+      ExecStart = "${paseo}/bin/paseo daemon run";
       Environment = [
         # systemd ignores home.sessionPath; agent CLIs like pi live in ~/.npm-global/bin.
         "PATH=${config.home.homeDirectory}/.npm-global/bin:${config.home.homeDirectory}/.local/bin:${config.home.homeDirectory}/.nix-profile/bin:/usr/local/bin:/usr/bin"
