@@ -22,7 +22,7 @@ static void put(char **env, int *n, const char *name, const char *value) {
 // sudo's agent markers, as macOS has no /proc. Its stdout, where it explains a failure, goes
 // to the caller's stderr. Returns its exit code, or -1.
 static int run(char *const argv[]) {
-  char *env[6];
+  char *env[7];
   int n = 0;
   put(env, &n, "PAM_TYPE", "auth");
   // Sudo's real user is the caller, and sudo's terminal is its controlling one, if any.
@@ -35,6 +35,7 @@ static int run(char *const argv[]) {
   }
   put(env, &n, "AI_AGENT", getenv("AI_AGENT"));
   put(env, &n, "GEMINI_CLI", getenv("GEMINI_CLI"));
+  put(env, &n, "APPROVE_REASON", getenv("APPROVE_REASON"));
   env[n] = NULL;
 
   // waitpid needs the default SIGCHLD action, as in pam_exec.

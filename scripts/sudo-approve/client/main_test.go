@@ -56,9 +56,9 @@ func TestAsk(t *testing.T) {
 	}
 	previous := httpClient.Transport
 	defer func() { httpClient.Transport = previous }()
-	const input = `{"title":"sudo on pc by user","message":"sudo true\n\nfrom: agent"}`
+	const input = `{"title":"sudo on pc by user","reason":"Check the approval flow","message":"sudo true\n\nfrom: agent"}`
 	var saved []byte
-	for _, test := range []string{"mac", "phone", "no", "mutate-command", "replay", "bad-signature", "unsigned", "wait", "wrong-key", "redirect"} {
+	for _, test := range []string{"mac", "phone", "no", "mutate-command", "mutate-reason", "replay", "bad-signature", "unsigned", "wait", "wrong-key", "redirect"} {
 		t.Run(test, func(t *testing.T) {
 			httpClient.Transport = transport(func(r *http.Request) (*http.Response, error) {
 				if r.Header.Get("Authorization") != "Bearer "+token || r.URL.String() != endpoint+"request" || r.Method != "POST" {
@@ -73,6 +73,8 @@ func TestAsk(t *testing.T) {
 				switch test {
 				case "no", "wait":
 					d.Decision = test
+				case "mutate-reason":
+					d.Payload = bytes.Replace(payload, []byte("Check the approval flow"), []byte("Something else"), 1)
 				case "mutate-command":
 					d.Payload = bytes.Replace(payload, []byte("true"), []byte("false"), 1)
 				}
@@ -120,7 +122,7 @@ func TestMac(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := watcher{client: &client{mac: pub}, key: private, seen: map[string]int64{}}
-	req := request{strings.Repeat("a", 32), "sudo on pc by user", "sudo true\n\nfrom: agent", 170}
+	req := request{strings.Repeat("a", 32), "sudo on pc by user", "sudo true\n\nfrom: agent", 170, "Check the approval flow"}
 	raw, _ := json.Marshal(req)
 	if _, ok := w.accept(raw, 100); !ok {
 		t.Fatal("rejected fresh request")
@@ -157,6 +159,16 @@ func TestMac(t *testing.T) {
 		w.post(context.Background(), raw, word)
 		if !sent {
 			t.Fatal("missing Mac post")
+		}
+	}
+}
+
+func TestReasonRequiredBeforeRequest(t *testing.T) {
+	for _, reason := range []string{"", "   ", "line\nbreak", strings.Repeat("x", 141), "spoof\u202e"} {
+		input, _ := json.Marshal(request{Title: "sudo on pc by user", Message: "sudo true\n\nfrom: agent", Reason: reason})
+		c := client{}
+		if err := c.ask(bytes.NewReader(input)); err == nil || !strings.Contains(err.Error(), "APPROVE_REASON") {
+			t.Fatalf("invalid reason reached relay: %q", reason)
 		}
 	}
 }

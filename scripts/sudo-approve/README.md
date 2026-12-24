@@ -1,8 +1,10 @@
 # Sudo approval
 
-Agent sudo requests on the PC and Mac go directly to the Approve relay. Your own terminal sudo still asks for your password. The helper treats a missing terminal or an AI_AGENT or GEMINI_CLI environment marker as an agent request.
+Agent sudo requests on the PC and Mac go directly to the Approve relay. Your own terminal sudo still asks for your password. The helper treats a missing terminal or an AI_AGENT, GEMINI_CLI or APPROVE_REASON environment marker as an agent request.
 
-The host sends the shell-quoted command, caller, machine, user, a random 128-bit ID and a 70-second deadline over HTTPS. It keeps the connection open and accepts only an exact match signed by the paired phone or Mac. The Mac signs with Ed25519 and the iPhone uses a Secure Enclave P-256 key. Each signs the decision, a newline and the original JSON bytes. The host checks both the wall clock and a local deadline.
+Every agent command requires a purpose. Use `APPROVE_REASON='Restart the relay to load the updated configuration' sudo systemctl restart approve` as a syntax example. Choose the actual purpose of the command. For SSH, set the variable on the remote machine. Use one line of at most 140 printable ASCII characters. No secrets. Missing or blank reasons fail before the relay sees a request.
+
+The host sends the reason, shell-quoted command, caller, machine, user, a random 128-bit ID and a 70-second deadline over HTTPS. It keeps the connection open and accepts only an exact match signed by the paired phone or Mac. The Mac signs with Ed25519 and the iPhone uses a Secure Enclave P-256 key. Each signs the decision, a newline and the original JSON bytes. The host checks both the wall clock and a local deadline.
 
 ## Prompts
 

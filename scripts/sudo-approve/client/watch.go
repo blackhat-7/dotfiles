@@ -121,6 +121,7 @@ func (w *watcher) handle(raw []byte) {
 	}
 	command, caller, _ := strings.Cut(r.Message, "\n\nfrom: ")
 	text := fmt.Sprintf(`run "%s" %s (from %s)`, strings.TrimPrefix(command, "sudo "), strings.TrimPrefix(r.Title, "sudo "), caller)
+	text += "\n\nAgent's reason: " + r.Reason
 	cmd := exec.CommandContext(ctx, "/bin/launchctl", "asuser", strconv.Itoa(int(console.Uid)), w.box, "70", text)
 	cmd.Env = []string{"PATH=/usr/bin:/bin:/usr/sbin:/sbin"}
 	// Also close the child if launchctl is waiting for the dialog.

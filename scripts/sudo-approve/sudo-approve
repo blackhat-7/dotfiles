@@ -14,11 +14,11 @@ if [ "${1:-}" = check ]; then
   # Agent tools run commands without a terminal (Claude Code, pi, opencode), where nobody could
   # type a password anyway. Agents that do use a terminal set AI_AGENT, or GEMINI_CLI.
   [ -z "${PAM_TTY:-}" ] && exit 0
-  [ -n "${AI_AGENT+x}${GEMINI_CLI+x}" ] && exit 0
+  [ -n "${AI_AGENT+x}${GEMINI_CLI+x}${APPROVE_REASON+x}" ] && exit 0
   [ -r "/proc/$PPID/environ" ] || exit 1
   mapfile -d '' vars < "/proc/$PPID/environ"
   for var in "${vars[@]}"; do
-    case $var in AI_AGENT=* | GEMINI_CLI=*) exit 0 ;; esac
+    case $var in AI_AGENT=* | GEMINI_CLI=* | APPROVE_REASON=*) exit 0 ;; esac
   done
   exit 1
 fi
@@ -26,7 +26,16 @@ fi
 # PAM forwards stdout to the command. Emit diagnostics only on failure.
 exec 2>/dev/null
 export LC_ALL=C
-if [ $# -gt 0 ]; then args=("$@"); else mapfile -d '' args < "/proc/$PPID/cmdline"; fi
+if [ $# -gt 0 ]; then
+  args=("$@")
+  reason=${APPROVE_REASON:-}
+else
+  mapfile -d '' args < "/proc/$PPID/cmdline" || exit 1
+  reason=''
+  while IFS= read -r -d '' var; do
+    case $var in APPROVE_REASON=*) reason=${var#*=}; break ;; esac
+  done < "/proc/$PPID/environ"
+fi
 # %q shows hidden newlines and spaces an argument could carry.
 command=$(printf '%q ' "${args[@]}")
 command=${command% }
@@ -44,8 +53,8 @@ host="on $(uname -n) by ${PAM_RUSER:-?}"
 
 # Only a successful local signature check may return success to PAM.
 set -o pipefail
-if ! error=$(jq -cn --arg title "sudo $host" --arg command "$command" --arg caller "$caller" \
-    '{title: $title, message: ($command + "\n\nfrom: " + $caller)}' | "$APPROVE_CLIENT" ask 2>&1); then
+if ! error=$(jq -cn --arg title "sudo $host" --arg command "$command" --arg caller "$caller" --arg reason "$reason" \
+    '{title: $title, reason: $reason, message: ($command + "\n\nfrom: " + $caller)}' | "$APPROVE_CLIENT" ask 2>&1); then
   echo "sudo-approve: ${error:-approval failed}. Do not retry; ask the user."
   exit 1
 fi

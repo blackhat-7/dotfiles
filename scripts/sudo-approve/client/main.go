@@ -30,6 +30,7 @@ type request struct {
 	Title   string `json:"title"`
 	Message string `json:"message"`
 	Expires int64  `json:"expires"`
+	Reason  string `json:"reason"`
 }
 
 type decision struct {
@@ -39,6 +40,7 @@ type decision struct {
 }
 
 var (
+	reasonPattern  = regexp.MustCompile("^[ -~]{1,140}$")
 	idPattern      = regexp.MustCompile("^[0-9a-f]{32}$")
 	titlePattern   = regexp.MustCompile("^sudo on [A-Za-z0-9._-]+ by [A-Za-z0-9._?-]+$")
 	messagePattern = regexp.MustCompile("^[ -~]+\n\nfrom: [ -~]*$")
@@ -46,7 +48,7 @@ var (
 
 func (r request) valid(now int64, limit int) bool {
 	command, caller, _ := strings.Cut(r.Message, "\n\nfrom: ")
-	return idPattern.MatchString(r.ID) && r.Expires > now && r.Expires <= now+75 &&
+	return reasonPattern.MatchString(r.Reason) && strings.TrimSpace(r.Reason) != "" && idPattern.MatchString(r.ID) && r.Expires > now && r.Expires <= now+75 &&
 		len(r.Title) <= 255 && titlePattern.MatchString(r.Title) &&
 		len(command) <= limit && len(caller) <= 1024 && messagePattern.MatchString(r.Message)
 }
@@ -157,6 +159,9 @@ func (c *client) ask(input io.Reader) error {
 	r.ID = hex.EncodeToString(nonce[:])
 	now := time.Now().Unix()
 	r.Expires = now + 70
+	if !reasonPattern.MatchString(r.Reason) || strings.TrimSpace(r.Reason) == "" {
+		return errors.New("set APPROVE_REASON to a short purpose (1-140 printable ASCII characters)")
+	}
 	if !r.valid(now, 8192) {
 		return errors.New("invalid command or command exceeds 8192 bytes")
 	}
