@@ -2,7 +2,7 @@
 # One-time setup next to the Nix-managed helper at /etc/sudo-approve (nix/linux/default.nix):
 # the root-only config, no reuse of a past approval, and two PAM lines in Arch's /etc/pam.d/sudo.
 # Usage: sudo ./install [CONF]  |  sudo ./install --uninstall
-# CONF holds NTFY_URL, HOST_TOKEN and APPROVER_TOKEN; it is moved, so no user-readable copy stays.
+# CONF is the directory with host-token, phone.pub and mac.pub. The private signing key stays on the Mac.
 set -euo pipefail
 [ "$EUID" = 0 ] || { echo 'run with sudo' >&2; exit 1; }
 pam=/etc/pam.d/sudo
@@ -17,16 +17,16 @@ auth [success=done default=die] pam_exec.so quiet stdout seteuid /etc/sudo-appro
 sed -i '\#pam_exec\.so .*sudo-approve#d' "$pam"
 rm -f /usr/local/sbin/sudo-approve
 if [ "${1:-}" = --uninstall ]; then
-  rm -f /etc/sudo-approve.conf /etc/sudoers.d/sudo-approve
+  rm -f /etc/sudoers.d/sudo-approve
   exit
 fi
 
 if [ -n "${1:-}" ]; then
-  install -o root -g root -m 0600 "$1" /etc/sudo-approve.conf
-  rm -f "$1"
+  install -d -o root -g root -m 0700 /etc/approve
+  install -o root -g root -m 0600 "$1"/{host-token,phone.pub,mac.pub} /etc/approve/
 fi
-[ -f /etc/sudo-approve.conf ] || { echo 'usage: sudo ./install CONF' >&2; exit 1; }
-[ -x /etc/sudo-approve ] || { echo 'run `just linux` first: it installs /etc/sudo-approve' >&2; exit 1; }
+[[ -s /etc/approve/host-token && -s /etc/approve/mac.pub && -s /etc/approve/phone.pub ]] || { echo 'usage: sudo ./install CONF' >&2; exit 1; }
+[ -x /etc/sudo-approve ] || { echo 'run just linux first to install /etc/sudo-approve' >&2; exit 1; }
 # Otherwise one approved sudo lets the same shell run more sudo commands for 5 minutes unasked.
 rules=$(mktemp)
 echo 'Defaults timestamp_timeout=0' > "$rules"
@@ -34,4 +34,4 @@ visudo -cqf "$rules"
 install -o root -g root -m 0440 "$rules" /etc/sudoers.d/sudo-approve
 rm -f "$rules"
 sed -i '/^#%PAM-1.0/r /dev/stdin' "$pam" <<<"$lines"
-echo 'Installed. Agents ask your phone; your own sudo asks for the password.'
+echo 'Installed. Agents ask your Mac or iPhone; your own sudo asks for the password.'

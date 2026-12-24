@@ -120,10 +120,7 @@
     '';
   };
 
-  # sudo approval on the Mac or phone when an AI agent runs sudo (scripts/sudo-approve). Root-owned and
-  # read-only, with a fixed PATH since it runs as root. ./install adds the PAM lines that call it.
-  environment.etc."sudo-approve".source = pkgs.writeShellScript "sudo-approve" ''
-    export PATH=${lib.makeBinPath (with pkgs; [ coreutils curl jq procps ])}
-    ${builtins.readFile ../../scripts/sudo-approve/sudo-approve}
-  '';
+  # scripts/sudo-approve/install adds the PAM entries that call this root-owned helper.
+  environment.etc."sudo-approve".source =
+    (pkgs.callPackage ../../scripts/sudo-approve { }).helper;
 }

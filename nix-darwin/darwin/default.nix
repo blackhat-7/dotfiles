@@ -34,6 +34,7 @@ let
     $CC -shared -Wall -Werror -I${pkgs.openpam}/include -o $out/lib/pam/pam_sudo_approve.so \
       ${../../scripts/sudo-approve/pam_sudo_approve.c}
   '';
+  approve = pkgs.callPackage ../../scripts/sudo-approve { };
   # The Touch ID box of sudo-approve-mac. It is named sudo because the box names the program
   # asking: "sudo is trying to run ...".
   touchidBox = pkgs.runCommandCC "sudo-approve-touchid" { } ''
@@ -137,22 +138,13 @@ in
       ProxyCommand ${tsWork} nc %h %p
   '';
 
-  # sudo approval when an AI agent runs sudo (scripts/sudo-approve, same as Linux): a Touch ID box
-  # on this Mac, else the phone. Root-owned and read-only, with a fixed PATH since it runs as
-  # root; ps comes from /bin. The tokens go in /etc/sudo-approve.conf by hand (README.md).
-  environment.etc."sudo-approve".source = pkgs.writeShellScript "sudo-approve" ''
-    export PATH=${lib.makeBinPath (with pkgs; [ coreutils curl jq ])}:/bin
-    ${builtins.readFile ../../scripts/sudo-approve/sudo-approve}
-  '';
+  environment.etc."sudo-approve".source = approve.helper;
   security.pam.services.sudo_local.text = "auth sufficient ${pamSudoApprove}/lib/pam/pam_sudo_approve.so";
   # Otherwise one approved sudo lets the same shell run more sudo commands for 5 minutes unasked.
   security.sudo.extraConfig = "Defaults timestamp_timeout=0";
-  # Shows every agent's sudo, on the PC or this Mac, as a Touch ID box with the command.
+  # Sign the exact request only after local confirmation in the console session.
   launchd.daemons.sudo-approve-mac = {
-    command = "${pkgs.writeShellScript "sudo-approve-mac" ''
-      export PATH=${lib.makeBinPath (with pkgs; [ coreutils curl jq ])}:/usr/sbin:/usr/bin:/bin
-      ${builtins.readFile ../../scripts/sudo-approve/sudo-approve-mac}
-    ''} ${touchidBox}/libexec/sudo";
+    command = "${approve.client}/bin/client watch ${touchidBox}/libexec/sudo";
     serviceConfig = {
       KeepAlive = true;
       StandardErrorPath = "/var/log/sudo-approve-mac.log";

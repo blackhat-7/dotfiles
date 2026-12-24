@@ -1,83 +1,37 @@
-# sudo-approve
+# Sudo approval
 
-When an AI agent runs `sudo`, you approve the exact command: with Touch ID in a box on your Mac,
-or with Approve and Deny on your phone (ntfy). No password is typed, so an agent never sees or
-fakes a password prompt. When you run `sudo` yourself, you just type your password. It lives in
-sudo's PAM, so it works the same from any terminal, ssh session or agent harness, on the PC
-(Linux) and the Mac.
+Agent sudo requests on the PC and Mac go directly to the Approve relay. Your own terminal sudo still asks for your password. The helper treats a missing terminal or an AI_AGENT or GEMINI_CLI environment marker as an agent request.
 
-An agent is a sudo with no terminal (Claude Code, pi and opencode run commands that way, and
-nobody could type a password there anyway), or one whose environment has `AI_AGENT` or
-`GEMINI_CLI` (agents that run commands in a terminal, like Gemini CLI). An agent that hides
-these gets a password prompt it can't answer.
+The host sends the shell-quoted command, caller, machine, user, a random 128-bit ID and a 70-second deadline over HTTPS. It keeps the connection open and accepts only an exact match signed by the paired phone or Mac. The Mac signs with Ed25519 and the iPhone uses a Secure Enclave P-256 key. Each signs the decision, a newline and the original JSON bytes. The host checks both the wall clock and a local deadline.
 
-## Who asks you
+## Prompts
 
-The Mac first, for sudo on either machine. `sudo-approve-mac`, a root launchd service, shows the
-box "sudo is trying to run …" with the command, the machine and the processes that asked:
+- The Mac watcher waits for requests using an outbound connection. If the Mac is active it gets a 10-second head start. Otherwise the phone is notified immediately or after 3 seconds if the watcher is unavailable.
+- For commands over 300 quoted bytes only the phone is used. Over 8192 bytes the helper refuses the request. It never approves truncated text.
+- The first signed decision wins. A phone response closes the Mac prompt. A network failure, timeout or invalid signature never grants permission.
+- The relay can see commands and withhold requests. It cannot create a valid approval with its access tokens. Review commands carefully. Approving a script path does not fix its contents.
 
-- You used the Mac in the last 2 minutes: only the box. No touch in 10 s: the phone too.
-- The Mac is open but idle: the box and the phone at once.
-- The Mac is locked, asleep, off or at the login window: only the phone.
-- A command longer than 300 characters skips the box; the phone shows up to 1500.
-- One box at a time: a second request meanwhile goes to the phone, so a new box can't take the
-  place of the one you're reading.
+## Provisioning
 
-The first answer counts, and the box closes when the phone answers. For an agent, Deny, Cancel
-or no answer ends sudo with a one-line reason and no password try, so it never counts toward a
-faillock lockout. If the helper is missing or broken, everyone gets the normal password prompt,
-so it cannot lock you out.
+Nix builds the client from client/ and embeds its path in /etc/sudo-approve. On the Mac the launchd service org.nixos.sudo-approve-mac runs the same client's watch command with the LocalAuthentication box. The client uses the installed app's existing hostname. No ntfy service is involved.
 
-## Server
+Create a root-owned /etc/approve directory. Keep all secrets out of git, Nix, arguments and logs.
 
-Private ntfy at `https://ntfy.imrtl.dev` (server-stack `ntfy/`), `auth-default-access: deny-all`.
+| File | Where | Format |
+| --- | --- | --- |
+| host-token | Both hosts and relay state | Separate 32-byte random token in lowercase hex, mode 0600 |
+| phone.pub | Both hosts | Verified phone P-256 public key, uncompressed X9.63 in base64 |
+| mac.pub | Both hosts and relay state | Mac Ed25519 public key in base64 |
+| mac.seed | Mac only | Ed25519 seed, root only, mode 0600 |
 
-| ntfy user | access | used by |
-|---|---|---|
-| `phone` | read `sudo` | the ntfy iPhone app |
-| `sudo-host` | write `sudo`, read-write `sudo-mac`, read `sudo-reply` | the helper and `sudo-approve-mac` (token) |
-| `sudo-approver` | write `sudo-reply` | `sudo-approve-mac` and the phone's buttons (token inside each push) |
+Run the built client with keygen as root on the Mac once to create mac.seed and mac.pub. It refuses to overwrite either file. Verify public keys out of band before pinning them. When replacing a device update its pin on both hosts. The phone pairing token belongs only on the phone and relay.
 
-Each request carries a random one-time code; only an answer with that code counts.
-`sudo-approve-mac` denies a code it sees twice, since a second request with it is forged. After
-an Approve on the phone, a silent ✅ push follows. The ntfy iPhone app can't replace or delete a
-push (only Android and web can), so there is no result push for Deny or no answer.
+## Activation
 
-Tokens and codes never go in a program's arguments: any user can read those with `ps`, but not
-a root process's environment. They reach curl and jq through the environment or a pipe.
+Keep a root session open during first setup. Test agent approval and ordinary password sudo before closing it.
 
-## Install
+- Linux uses nix/linux/default.nix. Run just linux in nix/. On first install, run sudo ./install CONF from this directory. CONF is a protected directory containing the three Linux files above. Remove the temporary copies after installation. The installer adds PAM rules to the existing /etc/pam.d/sudo and disables sudo credential caching. Running it with --uninstall removes the PAM rules and sudoers entry, leaving /etc/approve intact.
+- macOS uses nix-darwin/darwin/default.nix. Run just run in nix-darwin/ after provisioning. pam_sudo_approve.c supplies sudo's arguments to the helper because macOS lacks pam_exec and /proc. The module builds against the OpenPAM headers without linking a second libpam. See /var/log/sudo-approve-mac.log for watcher errors.
+- Linux stops on agent denial without counting a password failure. On macOS a denied request falls through to the normal password prompt, which cannot complete without an interactive terminal.
 
-The helper is `/etc/sudo-approve`: Nix-managed, root-owned, read-only, with a fixed PATH. Both
-need `/etc/sudo-approve.conf` (root, 0600) with `NTFY_URL=`, `HOST_TOKEN=`, `APPROVER_TOKEN=`.
-Keep a root shell open the first time. Both set `timestamp_timeout=0`: every sudo asks.
-
-Linux (`nix/linux/default.nix`): `/etc/pam.d/sudo` stays Arch's own file; `./install` adds two
-lines to it, plus the config and the sudoers rule.
-
-```sh
-just linux                                     # from ~/dotfiles/nix: installs /etc/sudo-approve
-sudo ./install ~/.config/sudo-approve.conf     # first time; moves the config into /etc
-sudo ./install                                 # later, if the PAM lines or sudoers rule change
-sudo ./install --uninstall
-```
-
-macOS (`nix-darwin/darwin/default.nix`): macOS has no `pam_exec`, so `pam_sudo_approve.c`, a
-small PAM module in `/etc/pam.d/sudo_local`, runs the helper. `touchid-prompt.m` is the box,
-built as `sudo` because the box names the program asking. `just run` installs everything but
-the config:
-
-```sh
-sudo install -o root -g wheel -m 0600 ~/sudo-approve.conf /etc/sudo-approve.conf && rm ~/sudo-approve.conf
-```
-
-On macOS, Deny or no answer falls through to the password prompt, which fails at once without
-a terminal (macOS has no faillock lockout by default). The service logs to
-`/var/log/sudo-approve-mac.log`.
-
-## Limits
-
-- Approving `sudo bash script.sh` approves whatever the script holds when it runs; the same goes
-  for any program the agent can change after you approve.
-- Anyone who controls the ntfy server can approve. An agent that can `ssh hetzner` (unprotected
-  key, `docker` group there) can do that; accepted for now (2026-11-21).
+Run go test -race ./... and go vet ./... in client/. The tests use temporary signing keys and an in-memory HTTP transport.
