@@ -2,22 +2,18 @@
 
 let
   python = pkgs.python3.withPackages (ps: [ ps.aiohttp ]);
-  three = pkgs.fetchurl {
-    url = "https://registry.npmjs.org/three/-/three-0.188.0.tgz";
-    hash = "sha256-aoMeUBl05SiI6ZbvfwLdbk2WTkaXF/MXEkmhQEnYuNk=";
-  };
-  viewer = pkgs.runCommand "blender-viewer.js" { nativeBuildInputs = [ pkgs.esbuild ]; } ''
-    mkdir -p node_modules/three
-    tar -xzf ${three} -C node_modules/three --strip-components=1
-    cp ${./camera.js} camera.js
-    esbuild camera.js --bundle --format=esm --minify --outfile="$out"
-  '';
 in
 {
   xdg.configFile."blender/5.2/scripts/startup/blender_preview.py".source = ./preview.py;
 
-  xdg.desktopEntries.aperture = {
-    name = "Aperture — Blender Previews";
+  home.packages = [
+    (pkgs.writeShellScriptBin "publish-render" ''
+      exec ${pkgs.python3}/bin/python ${./preview.py} "$@"
+    '')
+  ];
+
+  xdg.desktopEntries.blender-previews = {
+    name = "Blender Previews";
     exec = "/usr/bin/xdg-open http://100.64.0.1:47291/";
     icon = "blender";
     categories = [
@@ -26,15 +22,23 @@ in
     ];
   };
 
+  # Blender MCP needs a graphical session even when the PC is logged out.
+  systemd.user.services.blender-remote = {
+    Unit.Description = "On-demand Blender for MCP";
+    Service = {
+      UnsetEnvironment = [ "WAYLAND_DISPLAY" ];
+      ExecStart = "/usr/bin/xvfb-run -a %h/.nix-profile/bin/blender --disable-autoexec";
+    };
+  };
+
   systemd.user.services.blender-preview = {
     Unit.Description = "Blender previews on the home tailnet";
     Service = {
-      ExecStart = "${python}/bin/python ${./server.py} ${./index.html} ${viewer} ${./orbit.py}";
+      ExecStart = "${python}/bin/python ${./.}/server.py";
       Restart = "on-failure";
       RestartSec = "10s";
       NoNewPrivileges = true;
       ProtectSystem = "strict";
-      PrivateTmp = true;
     };
     Install.WantedBy = [ "default.target" ];
   };
