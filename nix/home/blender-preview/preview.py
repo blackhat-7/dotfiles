@@ -14,6 +14,27 @@ def project():
     return Path(bpy.data.filepath).stem or "Untitled"
 
 
+def simplify_noise_colors():
+    # glTF drops procedural color ramps. Sample the middle of the noise range
+    # in the disposable export process, keeping the saved Blender file intact.
+    for material in bpy.data.materials:
+        tree = material.node_tree
+        if not tree:
+            continue
+        for node in tree.nodes:
+            if node.type != "BSDF_PRINCIPLED":
+                continue
+            color = node.inputs["Base Color"]
+            if not color.is_linked:
+                continue
+            ramp = color.links[0].from_node
+            if ramp.type == "VALTORGB" and any(
+                link.from_node.type == "TEX_NOISE" for link in ramp.inputs["Fac"].links
+            ):
+                color.default_value = ramp.color_ramp.evaluate(0.5)
+                tree.links.remove(color.links[0])
+
+
 def export_models():
     saved_at = Path(bpy.data.filepath).stat().st_mtime_ns
     # Stage both files outside the gallery listing until the exporters finish.
@@ -21,13 +42,14 @@ def export_models():
     with tempfile.TemporaryDirectory(dir=GALLERY) as tmp:
         glb = Path(tmp) / (project() + ".glb")
         usd = glb.with_suffix(".usdz")
-        bpy.ops.export_scene.gltf(
-            filepath=str(glb), use_visible=True, export_apply=True,
-            export_format="GLB", export_extras=False,
-        )
         bpy.ops.wm.usd_export(
             filepath=str(usd), export_lights=False, export_cameras=False,
             export_custom_properties=False, generate_materialx_network=False,
+        )
+        simplify_noise_colors()
+        bpy.ops.export_scene.gltf(
+            filepath=str(glb), use_visible=True, export_apply=True,
+            export_format="GLB", export_extras=False,
         )
         if Path(bpy.data.filepath).stat().st_mtime_ns == saved_at:
             glb.replace(GALLERY / glb.name)
