@@ -52,6 +52,7 @@ in
     golangci-lint
     nodejs_24
     paseo
+    (callPackage ../../pkgs/blender.nix { })
     (callPackage ../../pkgs/paseo-desktop.nix { })
     (callPackage ../../pkgs/cs2-check.nix { })
     (callPackage ../../pkgs/game-mode.nix { })
