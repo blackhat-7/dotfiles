@@ -16,6 +16,16 @@ in
 {
   xdg.configFile."blender/5.2/scripts/startup/blender_preview.py".source = ./preview.py;
 
+  xdg.desktopEntries.aperture = {
+    name = "Aperture — Blender Previews";
+    exec = "/usr/bin/xdg-open http://100.64.0.1:47291/";
+    icon = "blender";
+    categories = [
+      "Graphics"
+      "Viewer"
+    ];
+  };
+
   systemd.user.services.blender-preview = {
     Unit.Description = "Blender previews on the home tailnet";
     Service = {

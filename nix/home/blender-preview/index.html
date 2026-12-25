@@ -30,7 +30,7 @@ button:hover,a:hover{filter:brightness(1.2)}
 #camera [data-key]{touch-action:none;user-select:none;min-width:40px}
 #camera [data-key]:active{background:#996640}
 footer{margin-top:16px;flex-wrap:wrap}
-#links{display:flex;gap:8px}
+#links{display:flex;gap:8px;flex-wrap:wrap}
 a{font-weight:600;color:white}
 a[rel=ar]{background:#ffb474;color:#221609}
 #camera{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px}
@@ -130,12 +130,14 @@ renderAngle.onclick = async () => {
     }
   }
 };
-let library = {}, current, format, version;
+const apple = /Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent);
+let library, current = new URLSearchParams(location.search).get('project'), format, version;
 
 function show(name, kind) {
   const files = library[name];
   const kinds = Object.keys(labels).filter(k => files[k]);
   kinds.sort((a,b) => a === 'glb' ? 1 : b === 'glb' ? -1 : Number(files[b]) - Number(files[a]));
+  if (current !== name) history.replaceState(null, '', '?project=' + encodeURIComponent(name));
   current = name;
   projects.value = name;
   format = kinds.includes(kind) ? kind : kinds[0];
@@ -158,6 +160,12 @@ function show(name, kind) {
   for (const el of camera.children) el.hidden = false;
   renderAngle.hidden = !files.scene;
   links.replaceChildren();
+  if (apple) {
+    const app = document.createElement('a');
+    app.href = 'aperture://project?name=' + encodeURIComponent(name);
+    app.textContent = 'Open in Aperture';
+    links.append(app);
+  }
   if (files.usdz) {
     const ar = document.createElement('a');
     ar.href = url('usdz');
@@ -209,25 +217,27 @@ async function refresh() {
     const response = await fetch('/library', {cache:'no-store'});
     if (!response.ok) throw Error();
     const next = await response.json();
-    if (JSON.stringify(next) !== JSON.stringify(library) || !current) {
+    if (JSON.stringify(next) !== JSON.stringify(library)) {
       library = next;
       const newest = name => Math.max(...Object.values(library[name]).map(Number));
       const names = Object.keys(library).filter(name => Object.keys(labels).some(k => library[name][k]));
       names.sort((a,b) => newest(b) - newest(a));
       projects.replaceChildren(...names.map(n => new Option(n.replaceAll('_',' '),n)));
-      if (names.length) {
-        if (names.includes(current)) show(current,format);
-        else show(names[0]);
+      if (names.includes(current)) {
+        show(current,format);
+      } else if (!current && names.length) {
+        show(names[0]);
       } else {
         controller?.close();
         controller = null;
         clearAngle();
         camera.hidden = true;
-        current = version = null;
+        format = version = null;
+        projects.value = '';
         tabs.replaceChildren();
         links.replaceChildren();
         hint.textContent = '';
-        stage.textContent = 'Save a Blender scene to see it here.';
+        stage.textContent = current ? 'Waiting for “' + current + '” to publish…' : 'Save a Blender scene to see it here.';
       }
     }
     statusLabel.className = 'live';
