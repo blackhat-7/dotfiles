@@ -34,6 +34,7 @@ in
   systemd.user.services.blender-preview = {
     Unit.Description = "Blender previews on the home tailnet";
     Service = {
+      Environment = "PATH=${pkgs.ffmpeg_6-headless}/bin";
       ExecStart = "${python}/bin/python ${./.}/server.py";
       Restart = "on-failure";
       RestartSec = "10s";

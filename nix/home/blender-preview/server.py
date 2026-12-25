@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 
@@ -53,11 +54,49 @@ async def library(request):
     return web.json_response(files)
 
 
-async def media(request):
+def source(request):
     path = catalog().get(request.match_info["name"])
     if not path:
         raise web.HTTPNotFound()
+    return path
+
+
+async def media(request):
+    path = source(request)
     return web.FileResponse(path, headers={"Content-Type": TYPES[path.suffix.lower()]})
+
+
+# Limit concurrent decoders when a large gallery opens. Never write thumbnails to disk.
+decoders = asyncio.Semaphore(2)
+
+
+async def thumbnail(request):
+    path = source(request)
+    stamp = path.stat().st_mtime_ns
+    if request.headers.get("If-None-Match") == f'"{stamp}"':
+        raise web.HTTPNotModified()
+    async with decoders:
+        process = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-nostdin", "-loglevel", "error",
+            "-threads", "1", "-protocol_whitelist", "file",
+            "-format_whitelist", "mov,png_pipe,jpeg_pipe,webp_pipe", "-i", path,
+            "-frames:v", "1", "-vf", "scale=320:200:force_original_aspect_ratio=decrease",
+            "-threads", "1", "-c:v", "mjpeg", "-q:v", "3", "-f", "image2pipe", "-",
+            stdout=asyncio.subprocess.PIPE,
+        )
+        try:
+            data, _ = await asyncio.wait_for(process.communicate(), timeout=15)
+        except asyncio.TimeoutError:
+            raise web.HTTPGatewayTimeout()
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.wait()
+    if not data:
+        raise web.HTTPUnsupportedMediaType()
+    response = web.Response(body=data, content_type="image/jpeg")
+    response.etag = str(stamp)
+    return response
 
 
 async def index(request):
@@ -68,5 +107,10 @@ async def index(request):
 
 
 app = web.Application(middlewares=[private])
-app.add_routes([web.get("/", index), web.get("/library", library), web.get("/media/{name}", media)])
+app.add_routes([
+    web.get("/", index),
+    web.get("/library", library),
+    web.get("/media/{name}", media),
+    web.get("/thumb/{name}", thumbnail),
+])
 web.run_app(app, host=ADDRESS, port=PORT)
