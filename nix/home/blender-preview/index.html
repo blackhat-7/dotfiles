@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Blender previews</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101317;color:#f4f5f7;font:15px system-ui,sans-serif}
+main{max-width:1400px;margin:auto;padding:0 4vw 24px}
+header,nav,footer,.tabs{display:flex;align-items:center;gap:10px}
+header,nav,footer{justify-content:space-between}
+header{height:68px;border-bottom:1px solid #34383e}
+header strong{display:flex;align-items:center;gap:10px;font-size:17px;letter-spacing:-.4px}
+svg{color:#ffac64}
+small,footer,output{font-size:13px;color:#aeb5bf}
+#status:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#ebb75e;margin-right:7px}
+#status.live:before{background:#5cdaa7}
+nav{margin:22px 0;flex-wrap:wrap}
+select,button,a{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:9px;background:#262b32;padding:11px 16px;text-decoration:none}
+select{font-size:20px;font-weight:600;max-width:100%;background:transparent;padding-left:0}
+.tabs{background:#1c2026;border-radius:12px;padding:4px;gap:2px}
+button{background:transparent;color:#bbc1ca}
+button[aria-pressed=true]{background:#3b424c;color:white}
+button:hover,a:hover{filter:brightness(1.2)}
+#stage{height:clamp(320px,67dvh,920px);display:grid;place-items:center;position:relative;overflow:hidden;border-radius:16px;background:#191d22}
+#stage>*{position:absolute;width:100%;height:100%;object-fit:contain}
+model-viewer{background:radial-gradient(ellipse at 50% 40%,#f2f3f5,#adb6c1);--progress-bar-color:#ef8a3a}
+footer{margin-top:16px;flex-wrap:wrap}
+#links{display:flex;gap:8px}
+a{font-weight:600;color:white}
+a[rel=ar]{background:#ffb474;color:#221609}
+[hidden]{display:none}
+@media(max-width:620px){
+header{height:54px}nav{margin:12px 0;gap:8px}
+select,.tabs{width:100%}button{flex:1}
+#stage{height:54dvh}footer{gap:16px}#links{width:100%}a{flex:1;text-align:center}
+}
+</style>
+<script type="module" src="/viewer.js"></script>
+<main>
+<header><strong><svg width="26" height="28" viewBox="0 0 26 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 24 8v12l-11 6-11-6V8zM2 8l11 6 11-6M13 14v12"/></svg>Blender previews</strong><small id="status">Connecting</small></header>
+<nav><select id="projects" aria-label="Project"></select><div class="tabs" id="tabs"></div></nav>
+<section id="stage" aria-label="Preview"></section>
+<footer><output id="hint"></output><div id="links"></div></footer>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const projects = byId('projects'), stage = byId('stage'), tabs = byId('tabs');
+const hint = byId('hint'), links = byId('links'), statusLabel = byId('status');
+const labels = {glb:'3D model',png:'Render',jpg:'Render',jpeg:'Render',webp:'Render',mp4:'Video'};
+let library = {}, current, format, version;
+
+function show(name, kind) {
+  const files = library[name];
+  const kinds = Object.keys(labels).filter(k => files[k]);
+  current = name;
+  projects.value = name;
+  format = kinds.includes(kind) ? kind : kinds[0];
+  const url = k => '/media/' + encodeURIComponent(name + '.' + k) + '?v=' + files[k];
+  tabs.replaceChildren();
+  for (const k of kinds) {
+    const button = document.createElement('button');
+    button.textContent = labels[k];
+    button.setAttribute('aria-pressed', k === format);
+    button.onclick = () => show(name, k);
+    tabs.append(button);
+  }
+  links.replaceChildren();
+  if (files.usdz) {
+    const ar = document.createElement('a');
+    ar.href = url('usdz');
+    ar.rel = 'ar';
+    const icon = new Image();
+    icon.src = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+    icon.alt = '';
+    ar.append(icon, 'View in AR');
+    links.append(ar);
+  }
+  const download = document.createElement('a');
+  download.href = url(format);
+  download.download = name + '.' + format;
+  download.textContent = 'Save ' + format.toUpperCase();
+  links.append(download);
+  if (version === url(format)) return;
+  version = url(format);
+  const model = format === 'glb', video = format === 'mp4';
+  const media = document.createElement(model ? 'model-viewer' : video ? 'video' : 'img');
+  media.setAttribute('alt', name);
+  hint.textContent = '';
+  if (model) {
+    media.setAttribute('camera-controls','');
+    media.setAttribute('shadow-intensity','1');
+    media.setAttribute('camera-orbit','25deg 68deg auto');
+    media.setAttribute('autoplay','');
+    hint.textContent = 'Loading model…';
+    media.addEventListener('load', () => hint.textContent = 'Drag to rotate · Pinch or scroll to zoom');
+  } else if (video) {
+    media.controls = true;
+    media.playsInline = true;
+  }
+  media.addEventListener('error', () => hint.textContent = 'Preview failed. Use Save to open the file locally.');
+  media.setAttribute('src', version);
+  stage.replaceChildren(media);
+}
+projects.onchange = () => show(projects.value);
+
+async function refresh() {
+  try {
+    const response = await fetch('/library', {cache:'no-store'});
+    if (!response.ok) throw Error();
+    const next = await response.json();
+    if (JSON.stringify(next) !== JSON.stringify(library) || !current) {
+      library = next;
+      const newest = name => Math.max(...Object.values(library[name]).map(Number));
+      const names = Object.keys(library).filter(name => Object.keys(labels).some(k => library[name][k]));
+      names.sort((a,b) => newest(b) - newest(a));
+      projects.replaceChildren(...names.map(n => new Option(n.replaceAll('_',' '),n)));
+      if (names.length) {
+        if (names.includes(current)) show(current,format);
+        else show(names[0]);
+      } else {
+        current = version = null;
+        tabs.replaceChildren();
+        links.replaceChildren();
+        hint.textContent = '';
+        stage.textContent = 'Save a Blender scene to see it here.';
+      }
+    }
+    statusLabel.className = 'live';
+    statusLabel.textContent = 'Live';
+  } catch {
+    statusLabel.className = '';
+    statusLabel.textContent = 'Reconnecting';
+  }
+  setTimeout(refresh, 3000);
+}
+refresh();
+</script>
+</html>

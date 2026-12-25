@@ -18,6 +18,7 @@ in
 {
   imports = [
     ./programs
+    ./blender-preview
     ../../home-modules/paseo-plugins.nix
     inputs.ai-harnesses.homeManagerModules.default
     inputs.rex.homeManagerModules.default
