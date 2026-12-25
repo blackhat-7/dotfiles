@@ -24,35 +24,118 @@ button[aria-pressed=true]{background:#3b424c;color:white}
 button:hover,a:hover{filter:brightness(1.2)}
 #stage{height:clamp(320px,67dvh,920px);display:grid;place-items:center;position:relative;overflow:hidden;border-radius:16px;background:#191d22}
 #stage>*{position:absolute;width:100%;height:100%;object-fit:contain}
-model-viewer{background:radial-gradient(ellipse at 50% 40%,#f2f3f5,#adb6c1);--progress-bar-color:#ef8a3a}
+#stage canvas{touch-action:none;inset:0;margin:auto}
+#camera button,#camera select{background:#262b32;padding:10px;font-size:14px}
+#camera button[aria-pressed=true]{background:#426078}
+#camera [data-key]{touch-action:none;user-select:none;min-width:40px}
+#camera [data-key]:active{background:#996640}
 footer{margin-top:16px;flex-wrap:wrap}
 #links{display:flex;gap:8px}
 a{font-weight:600;color:white}
 a[rel=ar]{background:#ffb474;color:#221609}
-[hidden]{display:none}
+#camera{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px}
+#camera label{display:flex;align-items:center;gap:6px;font-size:13px}
+input{width:88px;accent-color:#ffb474}
+#camera #renderAngle{background:#ffb474;color:#221609;font-weight:600}
+#moves{display:flex;gap:4px}
+[hidden]{display:none!important}
 @media(max-width:620px){
 header{height:54px}nav{margin:12px 0;gap:8px}
 select,.tabs{width:100%}button{flex:1}
-#stage{height:54dvh}footer{gap:16px}#links{width:100%}a{flex:1;text-align:center}
+#camera{gap:9px}#moves{width:100%}#camera select{width:auto;max-width:52%}#camera button{flex:auto}#stage{height:47dvh}footer{gap:16px}#links{width:100%}a{flex:1;text-align:center}
 }
 </style>
-<script type="module" src="/viewer.js"></script>
+
 <main>
 <header><strong><svg width="26" height="28" viewBox="0 0 26 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2 24 8v12l-11 6-11-6V8zM2 8l11 6 11-6M13 14v12"/></svg>Blender previews</strong><small id="status">Connecting</small></header>
 <nav><select id="projects" aria-label="Project"></select><div class="tabs" id="tabs"></div></nav>
 <section id="stage" aria-label="Preview"></section>
+<div id="camera" hidden>
+  <select aria-label="Camera"></select>
+  <button id="reset">Reset</button>
+  <button id="fly">Fly</button>
+  <div id="moves">
+    <button data-key="a" title="Left (A)">←</button>
+    <button data-key="w" title="Forward (W)">Fwd</button>
+    <button data-key="s" title="Back (S)">Back</button>
+    <button data-key="d" title="Right (D)">→</button>
+    <button data-key="e" title="Up (E)">Up</button>
+    <button data-key="q" title="Down (Q)">Down</button>
+  </div>
+  <label>Speed <input type="range" min="0.005" max="0.5" step="0.005" value="0.09"></label>
+  <button id="renderAngle">Render view</button>
+</div>
 <footer><output id="hint"></output><div id="links"></div></footer>
 </main>
 <script>
 const byId = id => document.getElementById(id);
 const projects = byId('projects'), stage = byId('stage'), tabs = byId('tabs');
 const hint = byId('hint'), links = byId('links'), statusLabel = byId('status');
-const labels = {glb:'3D model',png:'Render',jpg:'Render',jpeg:'Render',webp:'Render',mp4:'Video'};
+const labels = {mp4:'Video',png:'Render',jpg:'Render',jpeg:'Render',webp:'Render',glb:'Free camera'};
+const camera = byId('camera'), renderAngle = byId('renderAngle');
+let request, angleUrl, controller;
+const help = 'Drag to orbit · Fly to look around · WASD to move · Q/E down and up';
+function clearAngle() {
+  request?.abort();
+  request = null;
+  if (angleUrl) URL.revokeObjectURL(angleUrl);
+  angleUrl = null;
+  renderAngle.textContent = 'Render view';
+}
+renderAngle.onclick = async () => {
+  if (request) return request.abort();
+  const canvas = stage.querySelector('canvas');
+  const save = links.querySelector('[download]');
+  if (angleUrl) {
+    clearAngle();
+    stage.querySelector('img').remove();
+    canvas.hidden = false;
+    hint.textContent = help;
+    save.href = '/media/' + encodeURIComponent(current + '.glb');
+    save.download = current + '.glb';
+    save.textContent = 'Save GLB';
+    for (const el of camera.children) el.hidden = false;
+    return;
+  }
+  const job = new AbortController();
+  request = job;
+  renderAngle.textContent = 'Cancel';
+  hint.textContent = 'Blender is rendering this view on your PC…';
+  try {
+    const response = await fetch('/orbit/' + encodeURIComponent(current), {
+      method:'POST', signal:job.signal, headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(controller.pose())
+    });
+    if (response.status === 409) throw Error('The PC is rendering another view. Try again shortly.');
+    if (!response.ok) throw Error('Could not render. Check the saved scene on the PC.');
+    const blob = await response.blob();
+    if (request !== job) return;
+    angleUrl = URL.createObjectURL(blob);
+    const image = new Image();
+    image.src = angleUrl;
+    image.alt = current + ' · Blender render';
+    canvas.hidden = true;
+    stage.append(image);
+    save.href = angleUrl;
+    save.download = current + '-view.png';
+    save.textContent = 'Save PNG';
+    hint.textContent = 'Rendered by Blender';
+    for (const el of camera.children) el.hidden = el !== renderAngle;
+  } catch (error) {
+    if (request === job) hint.textContent = job.signal.aborted ? 'Cancelled' : error.message;
+  } finally {
+    if (request === job) {
+      request = null;
+      renderAngle.textContent = angleUrl ? 'Back to camera' : 'Render view';
+    }
+  }
+};
 let library = {}, current, format, version;
 
 function show(name, kind) {
   const files = library[name];
   const kinds = Object.keys(labels).filter(k => files[k]);
+  kinds.sort((a,b) => a === 'glb' ? 1 : b === 'glb' ? -1 : Number(files[b]) - Number(files[a]));
   current = name;
   projects.value = name;
   format = kinds.includes(kind) ? kind : kinds[0];
@@ -65,6 +148,15 @@ function show(name, kind) {
     button.onclick = () => show(name, k);
     tabs.append(button);
   }
+  const key = [url(format), files.scene, files.usdz].join('|');
+  if (version === key) return;
+  version = key;
+  clearAngle();
+  controller?.close();
+  controller = null;
+  camera.hidden = true;
+  for (const el of camera.children) el.hidden = false;
+  renderAngle.hidden = !files.scene;
   links.replaceChildren();
   if (files.usdz) {
     const ar = document.createElement('a');
@@ -81,25 +173,33 @@ function show(name, kind) {
   download.download = name + '.' + format;
   download.textContent = 'Save ' + format.toUpperCase();
   links.append(download);
-  if (version === url(format)) return;
-  version = url(format);
+
   const model = format === 'glb', video = format === 'mp4';
-  const media = document.createElement(model ? 'model-viewer' : video ? 'video' : 'img');
-  media.setAttribute('alt', name);
-  hint.textContent = '';
   if (model) {
-    media.setAttribute('camera-controls','');
-    media.setAttribute('shadow-intensity','1');
-    media.setAttribute('camera-orbit','25deg 68deg auto');
-    media.setAttribute('autoplay','');
-    hint.textContent = 'Loading model…';
-    media.addEventListener('load', () => hint.textContent = 'Drag to rotate · Pinch or scroll to zoom');
-  } else if (video) {
+    const canvas = document.createElement('canvas');
+    stage.replaceChildren(canvas);
+    hint.textContent = 'Loading 3D scene…';
+    import('/viewer.js').then(module => module.openCamera(canvas,url('glb'),camera))
+      .then(view => {
+        if (!view) return;
+        controller = view;
+        camera.hidden = false;
+        hint.textContent = help;
+      }).catch(error => {
+        console.error(error);
+        if (canvas.isConnected) hint.textContent = '3D preview failed. Open the render or save the GLB.';
+      });
+    return;
+  }
+  const media = document.createElement(video ? 'video' : 'img');
+  media.setAttribute('alt', name);
+  hint.textContent = video ? 'Original video' : 'Original Blender render';
+  if (video) {
     media.controls = true;
     media.playsInline = true;
   }
   media.addEventListener('error', () => hint.textContent = 'Preview failed. Use Save to open the file locally.');
-  media.setAttribute('src', version);
+  media.setAttribute('src', url(format));
   stage.replaceChildren(media);
 }
 projects.onchange = () => show(projects.value);
@@ -119,6 +219,10 @@ async function refresh() {
         if (names.includes(current)) show(current,format);
         else show(names[0]);
       } else {
+        controller?.close();
+        controller = null;
+        clearAngle();
+        camera.hidden = true;
         current = version = null;
         tabs.replaceChildren();
         links.replaceChildren();

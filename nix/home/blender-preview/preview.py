@@ -36,10 +36,16 @@ def simplify_noise_colors():
 
 
 def export_models():
-    saved_at = Path(bpy.data.filepath).stat().st_mtime_ns
+    source = Path(bpy.data.filepath)
+    saved_at = source.stat().st_mtime_ns
     # Stage both files outside the gallery listing until the exporters finish.
     GALLERY.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=GALLERY) as tmp:
+        # Keep the original scene on disk. Only the gallery service reads this path.
+        reference = Path(tmp) / (project() + ".scene")
+        if bpy.context.scene.camera and source.stat().st_mtime_ns == saved_at:
+            reference.write_text(str(source))
+            reference.replace(GALLERY / reference.name)
         glb = Path(tmp) / (project() + ".glb")
         usd = glb.with_suffix(".usdz")
         bpy.ops.wm.usd_export(
@@ -49,7 +55,7 @@ def export_models():
         simplify_noise_colors()
         bpy.ops.export_scene.gltf(
             filepath=str(glb), use_visible=True, export_apply=True,
-            export_format="GLB", export_extras=False,
+            export_format="GLB", export_extras=False, export_cameras=True,
         )
         if Path(bpy.data.filepath).stat().st_mtime_ns == saved_at:
             glb.replace(GALLERY / glb.name)
