@@ -36,7 +36,7 @@ hl.monitor({
 
 hl.config({
   render = {
-    cm_auto_hdr = 1,
+    cm_auto_hdr = 0, -- Automatic HDR switching blanks both displays on fullscreen transitions.
     cm_enabled = true,
     direct_scanout = 0,
     send_content_type = true,
@@ -68,7 +68,6 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP _JAVA_AWT_WM_NONREPARENTING")
   hl.exec_cmd("systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP _JAVA_AWT_WM_NONREPARENTING")
   hl.exec_cmd("systemctl --user start graphical-session.target")
-  hl.exec_cmd("swaybg -i /home/illusion/Pictures/Wallpapers/windows-11-blue-logo.png -m fill")
   hl.exec_cmd("systemctl --user stop xdg-desktop-portal xdg-desktop-portal-hyprland")
   hl.exec_cmd("systemctl --user start xdg-desktop-portal-hyprland")
   hl.exec_cmd("systemctl --user start xdg-desktop-portal")
@@ -290,6 +289,23 @@ hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = tr
 ----------------------
 ---- WINDOW RULES ----
 ----------------------
+
+-- Opacity for active, inactive, and fullscreen windows.
+hl.window_rule({
+  name = "chrome-discord-opacity",
+  match = { class = "^(google-chrome|discord)$" },
+  opacity = "0.92 0.90 1.0",
+})
+
+-- Chrome exposes the entire tab as one window, including the video.
+hl.window_rule({
+  name = "chrome-video-opaque",
+  match = {
+    class = "^google-chrome$",
+    title = "^(.* - YouTube - Google Chrome|Picture-in-Picture|Picture in picture)$",
+  },
+  opacity = "1.0 1.0 1.0",
+})
 
 -- Picture-in-Picture: floating overlay, follows across workspaces
 hl.window_rule({
