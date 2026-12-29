@@ -268,6 +268,24 @@ in
   xdg.enable = true;
 
   # Systemd user services
+  systemd.user.services.iphone-webcam = {
+    Unit.Description = "Stream the iPhone camera when DroidCam is open";
+    Service = {
+      ExecStart = pkgs.writeShellScript "iphone-webcam" ''
+        # Wait for this phone to advertise DroidCam, even if its address changes.
+        while IFS=';' read -r event interface protocol name type domain host address port txt; do
+          if [[ $event == = && $protocol == IPv4 && $host == Shaunaks-iPhone-2.local ]]; then
+            exec ${pkgs.droidcam}/bin/droidcam-cli -v -nocontrols \
+              -dev=/dev/video10 -size=640x480 "$address" "$port"
+          fi
+        done < <(${pkgs.avahi}/bin/avahi-browse -rp _droidcamobs._tcp)
+      '';
+      Restart = "always";
+      RestartSec = "3s";
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+
   systemd.user.services.opencode-web = {
     Unit.Description = "OpenCode Web";
 
