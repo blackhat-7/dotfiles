@@ -57,7 +57,7 @@ in
     (lib.hiPrio python313)
     python313Packages.pip
     golangci-lint
-    nodejs_24
+    (lib.hiPrio nodejs_24)
     paseo
     (callPackage ../../pkgs/blender.nix { })
     (callPackage ../../pkgs/paseo-desktop.nix { })
