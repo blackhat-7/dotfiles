@@ -302,7 +302,7 @@ hl.window_rule({
   name = "chrome-video-opaque",
   match = {
     class = "^google-chrome$",
-    title = "^(.* - YouTube - Google Chrome|Picture-in-Picture|Picture in picture)$",
+    title = "^(.* - YouTube - Google Chrome|.*watch\\.imrtl\\.dev.*|Picture-in-Picture|Picture in picture)$",
   },
   opacity = "1.0 1.0 1.0",
 })
