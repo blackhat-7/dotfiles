@@ -31,7 +31,12 @@
         tmuxPlugins.tmux-thumbs
         # tmuxPlugins.battery
         # tmuxPlugins.tmux-floax
-        tmuxPlugins.vim-tmux-navigator
+        {
+            plugin = tmuxPlugins.vim-tmux-navigator;
+            extraConfig = ''
+                set -g @vim_navigator_pattern '(\S+/)?(g?\.?(view|l?n?vim?x?|fzf)(diff)?(-wrapped)?|hopus)'
+            '';
+        }
         # tmuxPlugins.tmux-fzf
         {
             plugin = tmux-agent-radar;

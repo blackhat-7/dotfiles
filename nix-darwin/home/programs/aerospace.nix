@@ -44,17 +44,7 @@
       pkgs.lib.recursiveUpdate ({
         on-window-detected = [
           {
-            "if" = {
-              app-name-regex-substring = "Zen";
-              window-title-regex-substring = "Picture-in-Picture";
-            };
-            run = "layout floating";
-          }
-          # Video pop-ups keep their own small size instead of being tiled across the screen.
-          {
-            "if" = {
-              app-name-regex-substring = "Discord";
-            };
+            "if" = "true";
             run = "layout floating";
           }
         ];
