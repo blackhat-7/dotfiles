@@ -8,6 +8,12 @@
 }:
 
 let
+  webcamPython = pkgs.python3.withPackages (p: [ p.numpy p.opencv4 ]);
+  webcamFaceModel = pkgs.fetchurl {
+    url = "https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx";
+    hash = "sha256-jyOD5N08+7RVPqhxgQf8BCMhDclk+fQoBgSATtJVL6Q=";
+  };
+  webcamMode = "${config.xdg.stateHome}/iphone-webcam-mode";
   paseo = inputs.paseo.packages.${pkgs.stdenv.hostPlatform.system}.paseo;
   genmedia =
     if pkgs ? genmedia then
@@ -268,15 +274,38 @@ in
   xdg.enable = true;
 
   # Systemd user services
+  home.file.".local/bin/webcam".source = pkgs.writeShellScript "webcam" ''
+    set -e
+    case "$*" in
+      auto|portrait|landscape) ;;
+      *) echo "Usage: webcam auto|portrait|landscape" >&2; exit 2 ;;
+    esac
+    echo "$1" > "${webcamMode}"
+    /usr/bin/systemctl --user restart iphone-webcam.service
+  '';
+
   systemd.user.services.iphone-webcam = {
     Unit.Description = "Stream the iPhone camera when DroidCam is open";
     Service = {
       ExecStart = pkgs.writeShellScript "iphone-webcam" ''
+        set -eo pipefail
+        mode=auto
+        if [[ -f "${webcamMode}" ]]; then read -r mode < "${webcamMode}"; fi
+        size=640x480
+        if [[ $mode == portrait ]]; then size=480x640; fi
         # Wait for this phone to advertise DroidCam, even if its address changes.
         while IFS=';' read -r event interface protocol name type domain host address port txt; do
           if [[ $event == = && $protocol == IPv4 && $host == Shaunaks-iPhone-2.local ]]; then
-            exec ${pkgs.droidcam}/bin/droidcam-cli -v -nocontrols \
-              -dev=/dev/video10 -size=640x480 "$address" "$port"
+            # Release the previous camera format before changing modes.
+            ${pkgs.v4l-utils}/bin/v4l2-ctl -d /dev/video10 -c keep_format=0
+            # An open reader pins the old size. Let systemd retry after it closes.
+            if read -r format < /sys/class/video4linux/video10/format && [[ $format != *:"$size"@* ]]; then
+              exit 0
+            fi
+            ${webcamPython}/bin/python ${./webcam.py} "$address" "$port" "$mode" ${webcamFaceModel} | \
+              ${pkgs.ffmpeg_6-headless}/bin/ffmpeg -loglevel error -f rawvideo -pix_fmt yuv420p \
+                -video_size "$size" -framerate 30 -i pipe:0 -c:v copy -f v4l2 /dev/video10
+            exit 0
           fi
         done < <(${pkgs.avahi}/bin/avahi-browse -rp _droidcamobs._tcp)
       '';
