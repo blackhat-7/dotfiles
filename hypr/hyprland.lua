@@ -298,11 +298,12 @@ hl.window_rule({
 })
 
 -- Chrome exposes the entire tab as one window, including the video.
+-- watch.imrtl.dev uses the Chrome title "n.eko - Google Chrome".
 hl.window_rule({
   name = "chrome-video-opaque",
   match = {
     class = "^google-chrome$",
-    title = "^(.* - YouTube - Google Chrome|.*watch\\.imrtl\\.dev.*|Picture-in-Picture|Picture in picture)$",
+    title = "^(.* - YouTube - Google Chrome|n\\.eko - Google Chrome|Picture-in-Picture|Picture in picture)$",
   },
   opacity = "1.0 1.0 1.0",
 })
