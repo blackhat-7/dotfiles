@@ -54,11 +54,23 @@ func TestAsk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	watch, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := elliptic.Marshal(watch.Curve, watch.X, watch.Y)
+	if err := os.WriteFile(dir+"watch.pub", []byte(base64.StdEncoding.EncodeToString(pin)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	paired, err := load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	previous := httpClient.Transport
 	defer func() { httpClient.Transport = previous }()
 	const input = `{"title":"sudo on pc by user","reason":"Check the approval flow","message":"sudo true\n\nfrom: agent"}`
 	var saved []byte
-	for _, test := range []string{"mac", "phone", "no", "mutate-command", "mutate-reason", "replay", "bad-signature", "unsigned", "wait", "wrong-key", "redirect"} {
+	for _, test := range []string{"mac", "phone", "watch", "unpaired", "no", "mutate-command", "mutate-reason", "replay", "bad-signature", "unsigned", "wait", "wrong-key", "redirect"} {
 		t.Run(test, func(t *testing.T) {
 			httpClient.Transport = transport(func(r *http.Request) (*http.Response, error) {
 				if r.Header.Get("Authorization") != "Bearer "+token || r.URL.String() != endpoint+"request" || r.Method != "POST" {
@@ -81,9 +93,13 @@ func TestAsk(t *testing.T) {
 				msg := append([]byte(d.Decision+"\n"), d.Payload...)
 				d.Signature = ed25519.Sign(mac, msg)
 				switch test {
-				case "phone":
+				case "phone", "watch", "unpaired":
+					key := phone
+					if test != "phone" {
+						key = watch
+					}
 					hash := sha256.Sum256(msg)
-					d.Signature, err = ecdsa.SignASN1(rand.Reader, phone, hash[:])
+					d.Signature, err = ecdsa.SignASN1(rand.Reader, key, hash[:])
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -108,8 +124,12 @@ func TestAsk(t *testing.T) {
 				}
 				return resp, nil
 			})
-			err := c.ask(strings.NewReader(input))
-			if (err == nil) != (test == "mac" || test == "phone") {
+			host := paired
+			if test == "unpaired" {
+				host = c
+			}
+			err := host.ask(strings.NewReader(input))
+			if (err == nil) != (test == "mac" || test == "phone" || test == "watch") {
 				t.Fatalf("unexpected result %v", err)
 			}
 		})

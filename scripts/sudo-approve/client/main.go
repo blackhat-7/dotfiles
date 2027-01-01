@@ -54,9 +54,10 @@ func (r request) valid(now int64, limit int) bool {
 }
 
 type client struct {
-	token string
-	mac   ed25519.PublicKey
-	phone *ecdsa.PublicKey
+	token    string
+	mac      ed25519.PublicKey
+	phone    *ecdsa.PublicKey
+	watchKey *ecdsa.PublicKey
 }
 
 func readKey(path string, size int) ([]byte, error) {
@@ -69,6 +70,18 @@ func readKey(path string, size int) ([]byte, error) {
 		return nil, errors.New("invalid key in " + path)
 	}
 	return key, nil
+}
+
+func loadP256(path string) (*ecdsa.PublicKey, error) {
+	raw, err := readKey(path, 65)
+	if err != nil {
+		return nil, err
+	}
+	x, y := elliptic.Unmarshal(elliptic.P256(), raw)
+	if x == nil {
+		return nil, errors.New("invalid public key in " + path)
+	}
+	return &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}, nil
 }
 
 func load(dir string) (*client, error) {
@@ -84,15 +97,15 @@ func load(dir string) (*client, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := readKey(dir+"phone.pub", 65)
+	phone, err := loadP256(dir + "phone.pub")
 	if err != nil {
 		return nil, err
 	}
-	x, y := elliptic.Unmarshal(elliptic.P256(), raw)
-	if x == nil {
-		return nil, errors.New("invalid phone key")
+	watch, err := loadP256(dir + "watch.pub")
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
 	}
-	return &client{token, mac, &ecdsa.PublicKey{Curve: elliptic.P256(), X: x, Y: y}}, nil
+	return &client{token: token, mac: mac, phone: phone, watchKey: watch}, nil
 }
 
 var httpClient = &http.Client{
@@ -137,7 +150,8 @@ func (c *client) verify(payload, raw []byte) error {
 	}
 	msg := append([]byte(d.Decision+"\n"), payload...)
 	digest := sha256.Sum256(msg)
-	if !ed25519.Verify(c.mac, msg, d.Signature) && !ecdsa.VerifyASN1(c.phone, digest[:], d.Signature) {
+	if !ed25519.Verify(c.mac, msg, d.Signature) && !ecdsa.VerifyASN1(c.phone, digest[:], d.Signature) &&
+		(c.watchKey == nil || !ecdsa.VerifyASN1(c.watchKey, digest[:], d.Signature)) {
 		return errors.New("invalid approval signature")
 	}
 	if d.Decision != "yes" {
