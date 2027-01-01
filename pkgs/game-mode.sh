@@ -3,6 +3,18 @@
 
 usage() { echo "usage: game-mode on|off|status" >&2; exit 2; }
 
+case ${1:-} in
+  on|off)
+    # Sudo authentication expires after each command.
+    if (( EUID != 0 )); then
+      exec sudo -- "$(readlink -f "$0")" "$1"
+    fi
+    systemctl stop game-mode-scx 2>/dev/null || true
+    ;;
+  status) ;;
+  *) usage ;;
+esac
+
 all_cpus=$(cat /sys/devices/system/cpu/online)
 e_cores=12-19
 
@@ -11,14 +23,14 @@ irqs() { awk '/amdgpu|xhci_hcd/ {sub(":", "", $1); print $1}' /proc/interrupts; 
 
 set_irqs() {
   for irq in $(irqs); do
-    echo "$1" | sudo tee "/proc/irq/$irq/smp_affinity_list" >/dev/null
+    echo "$1" > "/proc/irq/$irq/smp_affinity_list"
   done
 }
 
 # States 2+ (C2/C3) take up to ~1 ms to wake from, which shows up as frame-time spikes.
 set_deep_cstates() {
   for f in /sys/devices/system/cpu/cpu*/cpuidle/state[2-9]/disable; do
-    echo "$1" | sudo tee "$f" >/dev/null
+    echo "$1" > "$f"
   done
 }
 
@@ -29,12 +41,12 @@ gpu_pm=$gpu_hwmon/device/power
 # The idle GPU sleeps (runtime suspend) and its power files then fail with EBUSY.
 # Keep it awake until the script exits; the driver keeps the cap across sleep.
 wake_gpu() {
-  echo on | sudo tee "$gpu_pm/control" >/dev/null
-  trap 'echo auto | sudo tee "$gpu_pm/control" >/dev/null' EXIT
+  echo on > "$gpu_pm/control"
+  trap 'echo auto > "$gpu_pm/control"' EXIT
 }
 
 set_gpu_cap() {
-  sudo tee "$gpu_hwmon/power1_cap" >/dev/null <<<"$(cat "$gpu_hwmon/power1_cap_$1")"
+  cat "$gpu_hwmon/power1_cap_$1" > "$gpu_hwmon/power1_cap"
 }
 
 status() {
@@ -50,26 +62,19 @@ status() {
   done
 }
 
-case ${1:-} in
+case $1 in
   on)
-    sudo -v
-    sudo systemctl stop game-mode-scx 2>/dev/null || true
-    sudo systemd-run --quiet --unit=game-mode-scx --collect "$SCX_LAVD"
+    systemd-run --quiet --unit=game-mode-scx --collect "$SCX_LAVD"
     set_deep_cstates 1
     set_irqs "$e_cores"
     wake_gpu
     set_gpu_cap max
-    status
     ;;
   off)
-    sudo -v
-    sudo systemctl stop game-mode-scx 2>/dev/null || true
     set_deep_cstates 0
     set_irqs "$all_cpus"
     wake_gpu
     set_gpu_cap default
-    status
     ;;
-  status) status ;;
-  *) usage ;;
 esac
+status
