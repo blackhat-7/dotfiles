@@ -5,6 +5,9 @@
     extraConfig = ''
       shell /usr/bin/fish
 
+      # Let Hyprland tile new windows even after a maximized session.
+      remember_window_size no
+
       # Avoid Kitty 0.47.x recursively watching Nix/Home Manager symlink trees.
       auto_reload_config -1
 
